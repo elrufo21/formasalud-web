@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -45,6 +45,22 @@ export function UserModal({ isOpen, onClose, onSuccess }: UserModalProps) {
       role: "student",
     },
   });
+
+  useEffect(() => {
+    if (isOpen) {
+      setError(null);
+      reset({
+        name: "",
+        last_name: "",
+        email: "",
+        password: "",
+        document_type: "dni",
+        document_number: "",
+        phone: "",
+        role: "student",
+      });
+    }
+  }, [isOpen, reset]);
 
   const onSubmit = async (data: UserFormData) => {
     setLoading(true);
@@ -109,6 +125,7 @@ export function UserModal({ isOpen, onClose, onSuccess }: UserModalProps) {
               { value: "dni", label: "DNI" },
               { value: "ce", label: "CE" },
               { value: "passport", label: "Pasaporte" },
+              { value: "other", label: "Otro" },
             ]}
             {...register("document_type")}
           />
@@ -150,8 +167,8 @@ export function UserModal({ isOpen, onClose, onSuccess }: UserModalProps) {
           <Select
             label="Rol de Usuario"
             options={[
-              { value: "student", label: "Alumno (Student)" },
-              { value: "teacher", label: "Docente (Teacher)" },
+              { value: "student", label: "Alumno" },
+              { value: "teacher", label: "Docente" },
               { value: "admin", label: "Administrador" },
             ]}
             {...register("role")}

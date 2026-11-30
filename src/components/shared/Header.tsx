@@ -162,13 +162,13 @@ export function Header() {
 
             {isHydrated && isAuthenticated ? (
               <Link
-                href={role === "admin" ? "/admin" : "/aula"}
+                href={role === "admin" || role === "teacher" ? "/admin" : "/aula"}
                 className="group inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-navy hover:bg-tealdeep text-white text-[13px] font-bold shadow-xs hover:shadow-md transition-all duration-200 whitespace-nowrap"
               >
-                {role === "admin" ? (
+                {role === "admin" || role === "teacher" ? (
                   <>
                     <Shield className="w-3.5 h-3.5 text-gold" />
-                    <span>Panel Admin</span>
+                    <span>{role === "teacher" ? "Portal Docente" : "Panel Admin"}</span>
                   </>
                 ) : (
                   <>
@@ -279,11 +279,11 @@ export function Header() {
             <div className="pt-2 border-t border-slate-100 flex flex-col sm:hidden gap-2">
               {isHydrated && isAuthenticated ? (
                 <Link
-                  href={role === "admin" ? "/admin" : "/aula"}
+                  href={role === "admin" || role === "teacher" ? "/admin" : "/aula"}
                   onClick={() => setIsOpen(false)}
                   className="w-full justify-center text-xs font-bold flex items-center gap-2 py-3 px-4 rounded-xl bg-navy text-white hover:bg-tealdeep transition-colors shadow-xs"
                 >
-                  {role === "admin" ? (
+                  {role === "admin" || role === "teacher" ? (
                     <Shield className="w-4 h-4 text-gold" />
                   ) : (
                     <UserIcon className="w-4 h-4 text-gold" />
@@ -292,7 +292,9 @@ export function Header() {
                     Ir a{" "}
                     {role === "admin"
                       ? "Panel Administrador"
-                      : "Mi Aula Virtual"}
+                      : role === "teacher"
+                        ? "Portal Docente"
+                        : "Mi Aula Virtual"}
                   </span>
                   <ArrowRight className="w-3.5 h-3.5 text-white/70" />
                 </Link>

@@ -411,7 +411,7 @@ export function CourseCreateForm({ courseId }: { courseId?: number }) {
         ...(courseId ? { status: data.status } : {}),
         teacher_ids: teacherIds.map(Number),
         resources: resources
-          .filter((res) => res.title.trim())
+          .filter((res) => res.title.trim() && res.file_url?.trim())
           .map((res, index) => ({ ...res, sort_order: index })),
         certificate_configs: (
           Object.entries(certificateConfigs) as [
@@ -588,7 +588,7 @@ export function CourseCreateForm({ courseId }: { courseId?: number }) {
                 variant="contained"
                 color="primary"
                 startIcon={<SaveIcon />}
-                disabled={saving || optionsLoading || Boolean(optionsError)}
+                disabled={saving || optionsLoading}
                 onClick={handleSubmit(submit)}
                 sx={{
                   bgcolor: "primary.main",
@@ -679,6 +679,7 @@ export function CourseCreateForm({ courseId }: { courseId?: number }) {
                     helperText={errors.title?.message || "Mínimo 5 caracteres. Debe ser claro y formal."}
                     {...register("title", {
                       onChange: (event) => {
+                        if (courseId) return;
                         const autoSlug = event.target.value
                           .toLowerCase()
                           .trim()
@@ -864,7 +865,7 @@ export function CourseCreateForm({ courseId }: { courseId?: number }) {
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={imagePreview ?? getPublicAssetUrl(course?.thumbnail_url) ?? ""}
-                          alt="Preview"
+                          alt="Vista previa"
                           style={{ width: "100%", height: "100%", objectFit: "cover" }}
                         />
                       ) : (
@@ -1493,15 +1494,39 @@ export function CourseCreateForm({ courseId }: { courseId?: number }) {
                 />
               </Tabs>
 
-              {editTab === "syllabus" && syllabus && (
-                <CourseSyllabusEditor
-                  courseId={courseId}
-                  syllabus={syllabus}
-                  onRefresh={async () => {
-                    const updated = await api.getCourseSyllabus(courseId);
-                    setSyllabus(updated);
-                  }}
-                />
+              {editTab === "syllabus" && (
+                syllabus ? (
+                  <CourseSyllabusEditor
+                    courseId={courseId}
+                    syllabus={syllabus}
+                    onRefresh={async () => {
+                      const updated = await api.getCourseSyllabus(courseId);
+                      setSyllabus(updated);
+                    }}
+                  />
+                ) : (
+                  <Alert
+                    severity="warning"
+                    action={
+                      <Button
+                        color="inherit"
+                        size="small"
+                        onClick={async () => {
+                          try {
+                            const updated = await api.getCourseSyllabus(courseId);
+                            setSyllabus(updated);
+                          } catch {
+                            setError("No se pudo cargar el plan de estudios.");
+                          }
+                        }}
+                      >
+                        Reintentar
+                      </Button>
+                    }
+                  >
+                    No se pudo cargar el plan de estudios del curso.
+                  </Alert>
+                )
               )}
 
               {editTab === "cohorts" && (
@@ -1555,7 +1580,7 @@ export function CourseCreateForm({ courseId }: { courseId?: number }) {
                   variant="contained"
                   color="primary"
                   startIcon={<SaveIcon />}
-                  disabled={saving || optionsLoading || Boolean(optionsError)}
+                  disabled={saving || optionsLoading}
                   onClick={handleSubmit(submit)}
                   sx={{ fontWeight: 700, px: 3.5 }}
                 >

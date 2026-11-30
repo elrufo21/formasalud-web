@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { ColumnDef } from "@tanstack/react-table";
 import { Award, RefreshCw, QrCode, ExternalLink, CheckCircle, Eye } from "lucide-react";
 import { api, Certificate } from "@/lib/api";
+import { getCertificateStatusLabel } from "@/lib/labels";
 import { AdminHeader } from "@/features/admin/components/AdminHeader";
 import { DataTable } from "@/components/ui/table/DataTable";
 import { IssueCertificateModal } from "@/features/admin/components/IssueCertificateModal";
@@ -22,16 +23,22 @@ const CertificateViewerModal = dynamic(
 export default function CertificatesAdminPage() {
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedCert, setSelectedCert] = useState<Certificate | null>(null);
 
   const fetchCertificates = async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await api.getCertificates();
       setCertificates(data);
     } catch (err) {
-      console.error("Error fetching certificates:", err);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudieron cargar los certificados.",
+      );
     } finally {
       setLoading(false);
     }
@@ -100,7 +107,7 @@ export default function CertificatesAdminPage() {
         cell: (info) => (
           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-mono font-bold uppercase border border-emerald-200">
             <CheckCircle className="w-3 h-3" />
-            <span>{info.getValue<string>()}</span>
+            <span>{getCertificateStatusLabel(info.getValue<string>())}</span>
           </span>
         ),
       },
@@ -164,6 +171,11 @@ export default function CertificatesAdminPage() {
       />
 
       <main className="p-6 max-w-7xl w-full mx-auto space-y-4">
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+            {error}
+          </div>
+        )}
         <DataTable
           columns={columns}
           data={certificates}

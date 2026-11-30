@@ -36,7 +36,7 @@ export function LoginForm({ onSwitchToRegister }: LoginFormProps) {
 
   useEffect(() => {
     if (isHydrated && isAuthenticated) {
-      if (activeRole === "admin") {
+      if (activeRole === "admin" || activeRole === "teacher") {
         router.replace("/admin");
       } else {
         router.replace("/aula");
@@ -61,7 +61,7 @@ export function LoginForm({ onSwitchToRegister }: LoginFormProps) {
     setError(null);
     try {
       const user = await login(data.email.trim().toLowerCase(), data.password);
-      if (user.role === "admin") {
+      if (user.role === "admin" || user.role === "teacher") {
         router.push("/admin");
       } else {
         router.push("/aula");
@@ -87,7 +87,11 @@ export function LoginForm({ onSwitchToRegister }: LoginFormProps) {
             Has iniciado sesión como{" "}
             <strong className="text-navy">
               {activeUser?.name ||
-                (activeRole === "admin" ? "Administrador" : "Alumno")}
+                (activeRole === "admin"
+                  ? "Administrador"
+                  : activeRole === "teacher"
+                    ? "Docente"
+                    : "Alumno")}
             </strong>
             . Redirigiendo...
           </p>
@@ -96,13 +100,21 @@ export function LoginForm({ onSwitchToRegister }: LoginFormProps) {
           <button
             type="button"
             onClick={() =>
-              router.push(activeRole === "admin" ? "/admin" : "/aula")
+              router.push(
+                activeRole === "admin" || activeRole === "teacher"
+                  ? "/admin"
+                  : "/aula",
+              )
             }
             className="w-full py-2.5 px-4 rounded-xl bg-navy text-white font-semibold text-xs hover:bg-navyink transition-all flex items-center justify-center gap-2 cursor-pointer"
           >
             <span>
               Continuar a{" "}
-              {activeRole === "admin" ? "Panel Admin" : "Aula Virtual"}
+              {activeRole === "admin"
+                ? "Panel Admin"
+                : activeRole === "teacher"
+                  ? "Portal Docente"
+                  : "Aula Virtual"}
             </span>
             <ArrowRight className="w-4 h-4" />
           </button>

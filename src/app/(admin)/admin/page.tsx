@@ -19,6 +19,7 @@ import {
   Search,
 } from "lucide-react";
 import { api, User, Course, Certificate, TeacherProfile } from "@/lib/api";
+import { getDeliveryModeLabel, getRolesLabel } from "@/lib/labels";
 import { AdminHeader } from "@/features/admin/components/AdminHeader";
 import { UserModal } from "@/features/admin/components/UserModal";
 import { IssueCertificateModal } from "@/features/admin/components/IssueCertificateModal";
@@ -403,7 +404,7 @@ export default function AdminDashboardPage() {
                     </div>
                   </div>
                   <span className="px-2.5 py-1 rounded-full bg-tealtint text-tealdeep font-mono text-[10px] uppercase font-bold shrink-0">
-                    {u.roles?.[0] || "Alumno"}
+                    {getRolesLabel(u.roles)}
                   </span>
                 </div>
               ))}
@@ -514,7 +515,7 @@ export default function AdminDashboardPage() {
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-2">
                     <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-navy/10 text-navy font-bold uppercase">
-                      {course.delivery_mode || "Virtual"}
+                      {getDeliveryModeLabel(course.delivery_mode)}
                     </span>
                     <span className="text-xs font-mono font-bold text-teal">
                       {Number(course.price) === 0 ? "Gratis" : `S/ ${Number(course.price).toFixed(2)}`}

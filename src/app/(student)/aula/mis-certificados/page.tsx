@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import dynamic from "next/dynamic";
 import { Award, QrCode, ExternalLink, ShieldCheck } from "lucide-react";
 import { api, Certificate } from "@/lib/api";
+import { getCertificateStatusLabel } from "@/lib/labels";
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
 import { StudentHeader } from "@/features/student/components/StudentHeader";
 import { mapCertificateToPayload } from "@/features/certificates/utils";
@@ -21,14 +22,22 @@ export default function StudentCertificatesPage() {
   const { user } = useAuthStore();
   const [certificates, setCertificates] = useState<Certificate[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [viewCert, setViewCert] = useState<Certificate | null>(null);
 
   useEffect(() => {
     async function loadCerts() {
       setLoading(true);
+      setError(null);
       try {
         const data = await api.getMyCertificates();
         setCertificates(data);
+      } catch (err) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : "No se pudieron cargar tus certificados.",
+        );
       } finally {
         setLoading(false);
       }
@@ -44,6 +53,16 @@ export default function StudentCertificatesPage() {
       />
 
       <main className="p-6 max-w-6xl w-full mx-auto space-y-6">
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+            {error}
+          </div>
+        )}
+        {loading ? (
+          <div className="rounded-2xl border border-line bg-white p-12 text-center text-xs text-ink-soft">
+            Cargando tus certificados...
+          </div>
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           {certificates.map((cert) => (
             <div
@@ -67,7 +86,7 @@ export default function StudentCertificatesPage() {
                   </div>
 
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[10px] font-mono font-bold uppercase border border-emerald-200">
-                    {cert.status}
+                    {getCertificateStatusLabel(cert.status)}
                   </span>
                 </div>
 
@@ -128,8 +147,9 @@ export default function StudentCertificatesPage() {
             </div>
           ))}
         </div>
+        )}
 
-        {certificates.length === 0 && !loading && (
+        {certificates.length === 0 && !loading && !error && (
           <div className="p-12 text-center bg-white rounded-2xl border border-line">
             <Award className="w-10 h-10 text-ink-soft/40 mx-auto mb-2" />
             <p className="text-sm font-bold text-navy">No tienes certificados emitidos aún</p>

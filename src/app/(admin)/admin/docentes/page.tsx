@@ -7,6 +7,7 @@ import { GraduationCap, Pencil, PlusCircle, RefreshCw } from "lucide-react";
 import { AdminHeader } from "@/features/admin/components/AdminHeader";
 import { DataTable } from "@/components/ui/table/DataTable";
 import { api, type TeacherProfile } from "@/lib/api";
+import { getUserStatusLabel } from "@/lib/labels";
 
 export default function TeachersAdminPage() {
   const [teachers, setTeachers] = useState<TeacherProfile[]>([]);
@@ -104,7 +105,7 @@ export default function TeachersAdminPage() {
             <span
               className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${style}`}
             >
-              {status}
+              {getUserStatusLabel(status)}
             </span>
           );
         },

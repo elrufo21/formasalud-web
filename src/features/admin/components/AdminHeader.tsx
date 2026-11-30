@@ -84,7 +84,7 @@ export function AdminHeader({ title, subtitle, actionButton }: AdminHeaderProps)
                 {user ? `${user.name} ${user.last_name}` : "Administrador"}
               </span>
               <span className="text-[10px] font-mono text-teal font-bold block leading-tight mt-0.5">
-                {isTeacherOnly ? "Docente FormaSalud" : "Super Admin"}
+                {isTeacherOnly ? "Docente FormaSalud" : "Administrador"}
               </span>
             </div>
           </button>

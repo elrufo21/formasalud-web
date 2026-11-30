@@ -129,6 +129,12 @@ export function HeroSection() {
                 <span className="arrow">→</span>
               </Link>
               <a
+                href="#asesoramiento-tesis"
+                className="btn !py-3.5 !px-5 text-xs sm:text-sm font-bold bg-gold hover:bg-goldpale text-navyink shadow-xl shadow-gold/20 w-full sm:w-auto"
+              >
+                <span>Asesoramiento de tesis</span>
+              </a>
+              <a
                 href="#flyers"
                 className="btn-fine on-dark !py-3.5 !px-5 text-xs font-semibold backdrop-blur-md bg-navyink/50 hover:bg-navyink/80 w-full sm:w-auto shadow-md"
               >

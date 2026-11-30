@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ColumnDef } from "@tanstack/react-table";
 import { PlusCircle, RefreshCw, BookOpen, CheckCircle, Tag, Pencil } from "lucide-react";
 import { api, Course } from "@/lib/api";
+import { getCourseStatusLabel } from "@/lib/labels";
 import { AdminHeader } from "@/features/admin/components/AdminHeader";
 import { DataTable } from "@/components/ui/table/DataTable";
 
@@ -18,14 +19,20 @@ const deliveryModeLabel: Record<string, string> = {
 export default function CoursesAdminPage() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchCourses = async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await api.getCourses();
       setCourses(data);
     } catch (err) {
-      console.error("Error fetching courses:", err);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo cargar el catálogo de cursos.",
+      );
     } finally {
       setLoading(false);
     }
@@ -122,7 +129,7 @@ export default function CoursesAdminPage() {
         header: "Estado",
         cell: (info) => (
           <span className="px-2 py-0.5 rounded-md bg-bg-alt text-ink font-mono text-[11px] uppercase font-bold border border-line">
-            {info.getValue<string>()}
+            {getCourseStatusLabel(info.getValue<string>())}
           </span>
         ),
       },
@@ -170,6 +177,11 @@ export default function CoursesAdminPage() {
       />
 
       <main className="p-6 max-w-7xl w-full mx-auto space-y-4">
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+            {error}
+          </div>
+        )}
         <DataTable
           columns={columns}
           data={courses}

@@ -10,6 +10,7 @@ import {
   PartnersSection,
   TestimonialsSection,
   WelcomeFlyerModal,
+  ThesisAdvisorySection,
 } from "@/features/landing";
 import { CourseHomeGrid } from "@/features/courses/components/CourseHomeGrid";
 import { FaqSection } from "@/features/faq/components/FaqSection";
@@ -105,6 +106,9 @@ export default async function HomePage() {
 
       {/* 3. Sección Flyers & Masterclasses / Próximos Cursos */}
       <FlyersSection />
+
+      {/* 3.5. Sección Asesoramiento de Tesis */}
+      <ThesisAdvisorySection />
 
       {/* 4. Sección Equipo Directivo y Plana Docente */}
       <TeamSection isCarousel={true} />

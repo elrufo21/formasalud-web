@@ -89,7 +89,7 @@ export function AdminSidebar() {
           <span className="font-medium">Sesión activa como:</span>
         </div>
         <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-teal/30 text-teal border border-teal/40 uppercase">
-          {isTeacherOnly ? "Docente" : "Super Admin"}
+          {isTeacherOnly ? "Docente" : "Administrador"}
         </span>
       </div>
 

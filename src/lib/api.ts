@@ -125,6 +125,23 @@ async function request<T>(
   const data = await getResponseData(res);
   const response = isApiResponse(data) ? data : undefined;
   if (!res.ok) {
+    if (
+      res.status === 401 &&
+      isBrowser &&
+      !endpoint.startsWith("/auth/")
+    ) {
+      try {
+        window.localStorage.removeItem("formasalud_auth_storage");
+      } catch {
+        // Ignorar error de almacenamiento
+      }
+      if (
+        !window.location.pathname.startsWith("/login") &&
+        !window.location.pathname.startsWith("/registro")
+      ) {
+        window.location.assign("/login");
+      }
+    }
     const fallbackMessage =
       res.status === 413
         ? "El archivo supera el tamaño máximo permitido por el servidor"
@@ -392,6 +409,7 @@ export interface CreateCourseData {
   makeup_counts_as_attendance?: boolean;
   requires_complementary_hours?: boolean;
   requires_critical_competencies?: boolean;
+  issue_participation_on_academic_fail?: boolean;
   teacher_ids?: number[];
   resources?: {
     resource_type: "video" | "pdf" | "link" | "quiz" | "other";
@@ -679,6 +697,35 @@ export interface GenerateCertificateData {
   payment_method?: string;
 }
 
+export interface StudentEnrollmentItem {
+  enrollment_id: number;
+  course_id: number;
+  course_title: string;
+  course_slug: string;
+  thumbnail_url?: string | null;
+  delivery_mode?: string | null;
+  cohort_id?: number | null;
+  cohort_name?: string | null;
+  schedule_summary?: string | null;
+  start_date?: string | null;
+  status: string;
+  payment_summary_status: string;
+  academic_status: string;
+  attendance_percent?: number | null;
+  complementary_hours_done?: number | null;
+  total_academic_hours?: number | null;
+  final_grade?: number | null;
+  certificate_status: string;
+  certificate_code?: string | null;
+  enrolled_at?: string | null;
+}
+
+export interface StudentCourseMaterialResponse {
+  course: CourseEditData;
+  syllabus: CourseSyllabus | null;
+  enrollment: StudentEnrollmentItem | null;
+}
+
 export const api = {
   // Usuarios
   getUsers: () => request<User[]>("/user"),
@@ -727,8 +774,9 @@ export const api = {
     const filename = path.split("/").pop();
     if (!filename) return undefined;
     const token = getStoredAccessToken();
+    const baseUrl = typeof window !== "undefined" ? "/api/proxy" : API_URL;
     const response = await fetch(
-      `${API_URL}/upload/signatures/${encodeURIComponent(filename)}`,
+      `${baseUrl}/upload/signatures/${encodeURIComponent(filename)}`,
       {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       },
@@ -740,6 +788,15 @@ export const api = {
 
   // Cursos
   getCourses: () => request<Course[]>("/course"),
+  getMyEnrollments: () => request<StudentEnrollmentItem[]>("/course/my-enrollments"),
+  enrollFreeCourse: (courseId: number) =>
+    request<StudentEnrollmentItem>(`/course/${courseId}/enroll-free`, {
+      method: "POST",
+    }),
+  getStudentCourseMaterial: (courseId: number) =>
+    request<StudentCourseMaterialResponse>(
+      `/course/${courseId}/student-material`,
+    ),
   getPublicCourses: () => request<PublicCourse[]>("/courses"),
   getPublicCourse: (slug: string) =>
     request<PublicCourse>(`/courses/${encodeURIComponent(slug)}`),
@@ -945,6 +1002,11 @@ export const api = {
     request<Certificate>("/certificate/generate", {
       method: "POST",
       body: JSON.stringify(data),
+    }),
+  claimFreeCertificate: (courseId: number) =>
+    request<Certificate>("/certificate/claim-free", {
+      method: "POST",
+      body: JSON.stringify({ course_id: courseId }),
     }),
 
   // Autenticación

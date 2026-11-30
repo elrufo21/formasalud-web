@@ -49,30 +49,55 @@ export function TeacherForm({ teacherId }: { teacherId?: number }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
+    let signatureObjectUrl: string | undefined;
     if (!teacherId) return;
     api
       .getTeacher(teacherId)
       .then((teacher: TeacherProfile) => {
+        if (!active) return;
         setForm({
-          ...emptyForm,
-          ...teacher,
+          name: teacher.name ?? "",
+          last_name: teacher.last_name ?? "",
+          email: teacher.email ?? "",
+          password: "",
           phone: teacher.phone ?? "",
           document_type: teacher.document_type ?? "dni",
           document_number: teacher.document_number ?? "",
-          password: "",
+          status: teacher.status ?? "active",
+          profession: teacher.profession ?? "",
+          specialty: teacher.specialty ?? "",
+          biography: teacher.biography ?? "",
+          profile_photo_url: teacher.profile_photo_url ?? null,
+          cover_photo_url: teacher.cover_photo_url ?? null,
+          signature_url: teacher.signature_url ?? null,
         });
         if (teacher.signature_url) {
           api
             .getTeacherSignaturePreview(teacher.signature_url)
             .then((url) => {
-              if (url)
+              if (!active) {
+                if (url) URL.revokeObjectURL(url);
+                return;
+              }
+              if (url) {
+                signatureObjectUrl = url;
                 setPreviews((current) => ({ ...current, signature_url: url }));
+              }
             })
             .catch(() => undefined);
         }
       })
-      .catch(() => setError("No se pudo cargar el perfil del docente."))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (active) setError("No se pudo cargar el perfil del docente.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+      if (signatureObjectUrl) URL.revokeObjectURL(signatureObjectUrl);
+    };
   }, [teacherId]);
 
   function setField<K extends keyof FormState>(key: K, value: FormState[K]) {

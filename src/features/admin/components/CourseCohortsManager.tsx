@@ -194,8 +194,15 @@ export function CourseCohortsManager({
     try {
       const list = await api.getCourseCohorts(courseId);
       setCohorts(Array.isArray(list) ? list : []);
-    } catch {
+    } catch (err) {
       setCohorts([]);
+      setFeedback({
+        type: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : "No se pudieron cargar las promociones del curso",
+      });
     } finally {
       setLoading(false);
     }
@@ -336,7 +343,7 @@ export function CourseCohortsManager({
           : null,
         starts_at: sessionForm.starts_at
           ? new Date(sessionForm.starts_at).toISOString()
-          : undefined,
+          : null,
         room_or_link: sessionForm.room_or_link.trim() || null,
         status: sessionForm.status,
       });
@@ -500,11 +507,25 @@ export function CourseCohortsManager({
   const handleSaveSingleGrade = async (item: EnrollmentAssessmentGradeItem) => {
     if (!gradingEnrollment || !selectedCohort) return;
     const rawScore = scoreDrafts[item.assessment_id]?.trim();
-    if (rawScore === "" || Number.isNaN(Number(rawScore))) return;
+    if (rawScore === "" || Number.isNaN(Number(rawScore))) {
+      setFeedback({
+        type: "error",
+        text: "Ingresa una calificación numérica válida.",
+      });
+      return;
+    }
+    const numericScore = Number(rawScore);
+    const maxScore = Number(item.max_score ?? 20);
+    if (numericScore < 0 || numericScore > maxScore) {
+      setFeedback({
+        type: "error",
+        text: `La calificación debe estar entre 0 y ${maxScore}.`,
+      });
+      return;
+    }
     setBusy(true);
     setFeedback(null);
     try {
-      const numericScore = Number(rawScore);
       const minPass = Number(item.min_passing_score ?? 14);
       await api.gradeEnrollmentAssessment(
         courseId,

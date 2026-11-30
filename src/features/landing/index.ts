@@ -7,4 +7,5 @@ export { MethodologySection } from "./components/MethodologySection";
 export { SpeakersSection } from "./components/SpeakersSection";
 export { TestimonialsSection } from "./components/TestimonialsSection";
 export { WelcomeFlyerModal } from "./components/WelcomeFlyerModal";
+export { ThesisAdvisorySection } from "./components/ThesisAdvisorySection";
 

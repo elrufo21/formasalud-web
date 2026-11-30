@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { ColumnDef } from "@tanstack/react-table";
 import { PlusCircle, RefreshCw, UserCheck, Shield } from "lucide-react";
 import { api, User } from "@/lib/api";
+import { getDocumentTypeLabel, getRolesLabel, getUserStatusLabel } from "@/lib/labels";
 import { AdminHeader } from "@/features/admin/components/AdminHeader";
 import { DataTable } from "@/components/ui/table/DataTable";
 import { UserModal } from "@/features/admin/components/UserModal";
@@ -11,15 +12,21 @@ import { UserModal } from "@/features/admin/components/UserModal";
 export default function UsersAdminPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const fetchUsers = async () => {
     setLoading(true);
+    setError(null);
     try {
       const data = await api.getUsers();
       setUsers(data);
     } catch (err) {
-      console.error("Error fetching users:", err);
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo cargar la lista de usuarios.",
+      );
     } finally {
       setLoading(false);
     }
@@ -61,7 +68,7 @@ export default function UsersAdminPage() {
         cell: ({ row }) => (
           <span className="font-mono text-xs">
             <span className="uppercase text-ink-soft font-semibold mr-1">
-              {row.original.document_type || "DNI"}:
+              {getDocumentTypeLabel(row.original.document_type)}:
             </span>
             {row.original.document_number || "-"}
           </span>
@@ -78,8 +85,9 @@ export default function UsersAdminPage() {
         accessorKey: "roles",
         header: "Rol",
         cell: ({ row }) => {
-          const roleName = row.original.roles?.[0] || "student";
-          const isAdmin = roleName === "admin";
+          const roles = row.original.roles?.length ? row.original.roles : ["student"];
+          const isAdmin = roles.includes("admin");
+          const roleLabel = getRolesLabel(roles);
           return (
             <span
               className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase font-bold ${
@@ -89,7 +97,7 @@ export default function UsersAdminPage() {
               }`}
             >
               {isAdmin ? <Shield className="w-2.5 h-2.5" /> : <UserCheck className="w-2.5 h-2.5" />}
-              <span>{roleName}</span>
+              <span>{roleLabel}</span>
             </span>
           );
         },
@@ -97,9 +105,29 @@ export default function UsersAdminPage() {
       {
         accessorKey: "status",
         header: "Estado",
-        cell: (info) => (
-          <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 mr-1.5 align-middle" />
-        ),
+        cell: (info) => {
+          const status = info.getValue<User["status"]>();
+          const badgeStyle =
+            status === "active"
+              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+              : status === "suspended"
+                ? "bg-red-50 text-red-700 border-red-200"
+                : "bg-amber-50 text-amber-800 border-amber-200";
+          const dotStyle =
+            status === "active"
+              ? "bg-emerald-500"
+              : status === "suspended"
+                ? "bg-red-500"
+                : "bg-amber-500";
+          return (
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase font-bold border ${badgeStyle}`}
+            >
+              <span className={`inline-block w-1.5 h-1.5 rounded-full ${dotStyle}`} />
+              <span>{getUserStatusLabel(status)}</span>
+            </span>
+          );
+        },
       },
     ],
     []
@@ -131,6 +159,11 @@ export default function UsersAdminPage() {
       />
 
       <main className="p-6 max-w-7xl w-full mx-auto space-y-4">
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+            {error}
+          </div>
+        )}
         <DataTable
           columns={columns}
           data={users}

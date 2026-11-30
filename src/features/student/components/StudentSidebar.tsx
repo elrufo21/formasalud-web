@@ -23,7 +23,8 @@ const NAV_ITEMS = [
 export function StudentSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const { logout, user } = useAuthStore();
+  const { logout, user, role } = useAuthStore();
+  const canAccessAdmin = role === "admin" || role === "teacher";
 
   const handleLogout = () => {
     logout();
@@ -80,13 +81,15 @@ export function StudentSidebar() {
           <p className="px-3 text-[10px] font-mono uppercase tracking-wider text-white/40 pb-1">
             Navegación
           </p>
-          <NextLink
-            href="/admin"
-            className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-goldpale hover:bg-white/5 transition-all"
-          >
-            <Shield className="w-4 h-4 shrink-0 text-gold" />
-            <span>Panel Administrador</span>
-          </NextLink>
+          {canAccessAdmin && (
+            <NextLink
+              href="/admin"
+              className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold text-goldpale hover:bg-white/5 transition-all"
+            >
+              <Shield className="w-4 h-4 shrink-0 text-gold" />
+              <span>{role === "teacher" ? "Portal Docente" : "Panel Administrador"}</span>
+            </NextLink>
+          )}
           <NextLink
             href="/"
             target="_blank"
@@ -106,7 +109,7 @@ export function StudentSidebar() {
               {user ? `${user.name} ${user.last_name}` : "Estudiante"}
             </p>
             <p className="text-[10px] font-mono text-goldpale truncate">
-              DNI: {user?.document_number || "47829104"}
+              {user?.document_number ? `DNI: ${user.document_number}` : user?.email || "Sin documento"}
             </p>
           </div>
           <button
