@@ -16,6 +16,7 @@ import {
   ChevronRight,
   ShieldCheck,
   UserCheck,
+  Wallet,
 } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
 import { useAdminUiStore } from "@/features/admin/store/useAdminUiStore";
@@ -48,6 +49,7 @@ export function AdminSidebar() {
         { label: "Docentes & Plana", href: "/admin/docentes", icon: GraduationCap },
         { label: "Cursos y Programas", href: "/admin/cursos", icon: BookOpen },
         { label: "Certificados Oficiales", href: "/admin/certificados", icon: Award },
+        { label: "Pagos y Códigos", href: "/admin/pagos", icon: Wallet },
       ];
 
   const sidebarContent = (

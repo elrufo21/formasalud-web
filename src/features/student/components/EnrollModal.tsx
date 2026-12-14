@@ -8,6 +8,7 @@ import {
   MessageCircle,
   CheckCircle2,
   Lock,
+  TicketCheck,
 } from "lucide-react";
 import { api, PublicCourse } from "@/lib/api";
 import { Modal } from "@/components/ui/Modal";
@@ -30,6 +31,7 @@ export function EnrollModal({
   const { user } = useAuthStore();
   const [enrolling, setEnrolling] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [paymentCode, setPaymentCode] = useState("");
 
   if (!course) return null;
 
@@ -59,6 +61,36 @@ export function EnrollModal({
         err instanceof Error
           ? err.message
           : "No se pudo completar tu matrícula gratuita.",
+      );
+    } finally {
+      setEnrolling(false);
+    }
+  };
+
+  const handleRedeemCourseCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = paymentCode.trim();
+    if (!trimmed) {
+      setError("Ingresa el código de pago proporcionado.");
+      return;
+    }
+    setEnrolling(true);
+    setError(null);
+    try {
+      await api.redeemPaymentVoucher({
+        code: trimmed,
+        course_id: course.course_id,
+        payment_type: "course",
+      });
+      setPaymentCode("");
+      onSuccess?.();
+      onClose();
+      router.push(`/aula/curso/${course.course_id}`);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No se pudo validar el código de pago.",
       );
     } finally {
       setEnrolling(false);
@@ -133,13 +165,40 @@ export function EnrollModal({
             )}
           </div>
         ) : (
-          <div className="p-3 rounded-xl bg-tealtint/60 border border-teal/20 text-xs text-tealdeep flex gap-2">
-            <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
-            <p>
-              Tu cuenta ya está registrada en FormaSalud. Confirma tu inscripción
-              por WhatsApp para activar tu matrícula oficial en este programa.
-            </p>
-          </div>
+          <form onSubmit={handleRedeemCourseCode} className="space-y-3">
+            <div className="p-3 rounded-xl bg-tealtint/60 border border-teal/20 text-xs text-tealdeep flex gap-2">
+              <TicketCheck className="w-4 h-4 shrink-0 mt-0.5" />
+              <p>
+                Si ya realizaste tu pago por Yape y recibiste tu{" "}
+                <strong>código de validación</strong>, ingrésalo aquí para
+                activar tu matrícula automáticamente.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-[11px] font-semibold text-navy">
+                Código de pago del curso
+              </label>
+              <div className="flex flex-col sm:flex-row gap-2">
+                <input
+                  type="text"
+                  value={paymentCode}
+                  onChange={(e) => setPaymentCode(e.target.value.toUpperCase())}
+                  placeholder="Ej: FS-CUR-A1B2-C3D4"
+                  disabled={enrolling}
+                  className="flex-1 rounded-xl border border-line bg-white px-3.5 py-2.5 text-xs font-mono uppercase text-navy placeholder:text-slate-400 focus:border-teal focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={enrolling}
+                  className="px-4 py-2.5 rounded-xl bg-teal hover:bg-tealdeep text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 shadow-sm transition-all cursor-pointer disabled:opacity-60"
+                >
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>{enrolling ? "Validando..." : "Validar Código"}</span>
+                </button>
+              </div>
+            </div>
+          </form>
         )}
 
         <div className="flex flex-col sm:flex-row justify-end gap-2.5 pt-1">
@@ -173,7 +232,7 @@ export function EnrollModal({
               className="px-5 py-2.5 rounded-xl bg-[#1fa855] hover:bg-[#198f47] text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-sm transition-all"
             >
               <MessageCircle className="w-4 h-4" />
-              <span>Confirmar Inscripción por WhatsApp</span>
+              <span>Solicitar Código por WhatsApp</span>
             </a>
           )}
         </div>

@@ -724,6 +724,82 @@ export interface StudentCourseMaterialResponse {
   course: CourseEditData;
   syllabus: CourseSyllabus | null;
   enrollment: StudentEnrollmentItem | null;
+  certificate_paid?: boolean;
+}
+
+export interface PaymentVoucherItem {
+  voucher_id: number;
+  code: string;
+  course_id: number;
+  course_title: string;
+  payment_type: "course" | "certificate";
+  amount: number;
+  currency: string;
+  status: "active" | "redeemed" | "revoked";
+  notes?: string | null;
+  created_at: string;
+  redeemed_at?: string | null;
+  redeemed_by?: number | null;
+  redeemed_by_name?: string | null;
+  redeemed_by_email?: string | null;
+}
+
+export interface AdminPaymentRecord {
+  payment_id: number;
+  enrollment_id: number;
+  payment_type: "course" | "certificate" | "bundle";
+  installment_number: number;
+  amount: number;
+  currency: string;
+  payment_method: string;
+  transaction_code?: string | null;
+  status: string;
+  paid_at?: string | null;
+  notes?: string | null;
+  student_id: number;
+  student_name: string;
+  student_email: string;
+  student_document?: string | null;
+  course_id: number;
+  course_title: string;
+}
+
+export interface AdminPaymentSummaryResponse {
+  summary: {
+    total_collected: number;
+    course_collected: number;
+    certificate_collected: number;
+    total_payments: number;
+    active_vouchers: number;
+    redeemed_vouchers: number;
+  };
+  payments: AdminPaymentRecord[];
+  vouchers: PaymentVoucherItem[];
+}
+
+export interface CreatePaymentVouchersPayload {
+  course_id: number;
+  payment_type: "course" | "certificate";
+  amount?: number;
+  quantity?: number;
+  custom_code?: string;
+  notes?: string;
+}
+
+export interface RedeemPaymentVoucherPayload {
+  code: string;
+  course_id: number;
+  payment_type: "course" | "certificate";
+}
+
+export interface RedeemPaymentVoucherResponse {
+  payment_id: number;
+  enrollment_id: number;
+  course_id: number;
+  payment_type: "course" | "certificate";
+  amount: number;
+  currency: string;
+  code: string;
 }
 
 export const api = {
@@ -1007,6 +1083,30 @@ export const api = {
     request<Certificate>("/certificate/claim-free", {
       method: "POST",
       body: JSON.stringify({ course_id: courseId }),
+    }),
+  claimCertificate: (courseId: number) =>
+    request<Certificate>("/certificate/claim", {
+      method: "POST",
+      body: JSON.stringify({ course_id: courseId }),
+    }),
+
+  // Pagos y Vouchers
+  getAdminPaymentSummary: () =>
+    request<AdminPaymentSummaryResponse>("/payment/admin/summary"),
+  createPaymentVouchers: (data: CreatePaymentVouchersPayload) =>
+    request<PaymentVoucherItem[]>("/payment/vouchers", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+  revokePaymentVoucher: (voucherId: number) =>
+    request<{ voucher_id: number; code: string; status: string }>(
+      `/payment/vouchers/${voucherId}/revoke`,
+      { method: "PATCH" },
+    ),
+  redeemPaymentVoucher: (data: RedeemPaymentVoucherPayload) =>
+    request<RedeemPaymentVoucherResponse>("/payment/redeem", {
+      method: "POST",
+      body: JSON.stringify(data),
     }),
 
   // Autenticación

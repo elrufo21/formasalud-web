@@ -46,6 +46,8 @@ export default function CourseDetailPage() {
     lesson: CourseLessonItem;
   } | null>(null);
   const [claimingCert, setClaimingCert] = useState(false);
+  const [certCode, setCertCode] = useState("");
+  const [redeemingCert, setRedeemingCert] = useState(false);
   const [certFeedback, setCertFeedback] = useState<{
     type: "success" | "error";
     text: string;
@@ -90,7 +92,7 @@ export default function CourseDetailPage() {
     setClaimingCert(true);
     setCertFeedback(null);
     try {
-      const cert = await api.claimFreeCertificate(material.course.course_id);
+      const cert = await api.claimCertificate(material.course.course_id);
       setCertFeedback({
         type: "success",
         text: `¡Certificado emitido correctamente (${cert.certificate_code})!`,
@@ -106,6 +108,44 @@ export default function CourseDetailPage() {
       });
     } finally {
       setClaimingCert(false);
+    }
+  };
+
+  const handleRedeemCertificateCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!material) return;
+    const trimmed = certCode.trim();
+    if (!trimmed) {
+      setCertFeedback({
+        type: "error",
+        text: "Ingresa el código de pago proporcionado.",
+      });
+      return;
+    }
+    setRedeemingCert(true);
+    setCertFeedback(null);
+    try {
+      await api.redeemPaymentVoucher({
+        code: trimmed,
+        course_id: material.course.course_id,
+        payment_type: "certificate",
+      });
+      setCertCode("");
+      setCertFeedback({
+        type: "success",
+        text: "¡Pago validado correctamente! Ya puedes emitir tu certificado.",
+      });
+      await loadMaterial();
+    } catch (err) {
+      setCertFeedback({
+        type: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : "No se pudo validar el código de pago.",
+      });
+    } finally {
+      setRedeemingCert(false);
     }
   };
 
@@ -179,6 +219,8 @@ export default function CourseDetailPage() {
   );
   const certPrice = Number(course.certificate_price ?? 0);
   const isCertificateFree = Boolean(course.certificate_included) || certPrice === 0;
+  const isCertificateUnlocked =
+    isCertificateFree || Boolean(material.certificate_paid);
   const issuedCertificateCode = enrollment?.certificate_code;
 
   return (
@@ -428,7 +470,7 @@ export default function CourseDetailPage() {
               >
                 {issuedCertificateCode ? (
                   <CheckCircle2 className="w-5 h-5" />
-                ) : isCertificateFree ? (
+                ) : isCertificateUnlocked ? (
                   <Award className="w-5 h-5" />
                 ) : (
                   <Lock className="w-5 h-5" />
@@ -444,7 +486,9 @@ export default function CourseDetailPage() {
                     ? "Certificado emitido"
                     : isCertificateFree
                       ? "Certificado gratuito"
-                      : "Certificado bloqueado"}
+                      : isCertificateUnlocked
+                        ? "Certificado pagado"
+                        : "Certificado bloqueado"}
                 </h4>
               </div>
 
@@ -477,11 +521,12 @@ export default function CourseDetailPage() {
                     <span>Ver / Descargar Certificado</span>
                   </Link>
                 </>
-              ) : isCertificateFree ? (
+              ) : isCertificateUnlocked ? (
                 <>
                   <p className="text-[11px] text-slate-600 leading-normal">
-                    El certificado de este curso es gratuito. Podrás obtenerlo
-                    una vez cumplas con los requisitos académicos del programa.
+                    {isCertificateFree
+                      ? "El certificado de este curso es gratuito. Podrás obtenerlo una vez cumplas con los requisitos académicos del programa."
+                      : "Tu pago del certificado ya fue validado. Puedes emitir tu certificado oficial."}
                   </p>
                   <button
                     type="button"
@@ -496,25 +541,36 @@ export default function CourseDetailPage() {
                   </button>
                 </>
               ) : (
-                <>
+                <form onSubmit={handleRedeemCertificateCode} className="space-y-2.5">
                   <p className="text-[11px] text-slate-600 leading-normal">
-                    Tu matrícula gratuita te da acceso completo al{" "}
-                    <strong>material del curso</strong>. El certificado oficial
-                    tiene un costo adicional de{" "}
+                    El certificado oficial tiene un costo de{" "}
                     <strong className="text-navy">
                       S/ {certPrice.toFixed(2)}
-                    </strong>{" "}
-                    y permanece bloqueado hasta confirmar su pago.
+                    </strong>
+                    . Si ya pagaste por Yape, ingresa el código proporcionado
+                    para desbloquearlo al instante.
                   </p>
+                  <input
+                    type="text"
+                    value={certCode}
+                    onChange={(e) => setCertCode(e.target.value.toUpperCase())}
+                    placeholder="Código ej: FS-CERT-A1B2-C3D4"
+                    disabled={redeemingCert}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-mono uppercase text-navy placeholder:text-slate-400 focus:border-teal focus:bg-white focus:outline-none"
+                  />
                   <button
-                    type="button"
-                    disabled
-                    className="w-full py-2.5 rounded-xl bg-slate-100 text-slate-500 font-semibold text-xs cursor-not-allowed flex items-center justify-center gap-1.5 border border-slate-200"
+                    type="submit"
+                    disabled={redeemingCert}
+                    className="w-full py-2.5 rounded-xl bg-teal hover:bg-tealdeep text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-60"
                   >
-                    <Lock className="w-3.5 h-3.5" />
-                    <span>Certificado Bloqueado (S/ {certPrice.toFixed(2)})</span>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>
+                      {redeemingCert
+                        ? "Validando código..."
+                        : `Validar Pago (S/ ${certPrice.toFixed(2)})`}
+                    </span>
                   </button>
-                </>
+                </form>
               )}
             </div>
 
