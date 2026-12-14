@@ -10,6 +10,8 @@ import {
   LogOut,
   ExternalLink,
   Shield,
+  Wallet,
+  UserCircle,
 } from "lucide-react";
 import { useAuthStore } from "@/features/auth/store/useAuthStore";
 import { cn } from "@/lib/utils";
@@ -18,6 +20,8 @@ const NAV_ITEMS = [
   { label: "Mis Cursos", href: "/aula", icon: BookOpen },
   { label: "Explorar Catálogo", href: "/aula/catalogo", icon: GraduationCap },
   { label: "Mis Certificados", href: "/aula/mis-certificados", icon: Award },
+  { label: "Mis Pagos", href: "/aula/mis-pagos", icon: Wallet },
+  { label: "Mi Perfil", href: "/aula/mi-perfil", icon: UserCircle },
 ];
 
 export function StudentSidebar() {

@@ -22,6 +22,7 @@ interface AuthState {
   role: Role | null;
   isAuthenticated: boolean;
   accessToken: string | null;
+  refreshToken: string | null;
   login: (email: string, password: string) => Promise<AuthUser>;
   registerStudent: (data: {
     name: string;
@@ -32,6 +33,7 @@ interface AuthState {
     document_type?: string;
     document_number?: string;
   }) => Promise<AuthUser>;
+  updateUser: (partial: Partial<AuthUser>) => void;
   logout: () => void;
 }
 
@@ -43,15 +45,17 @@ const dummyStorage = {
 
 export const useAuthStore = create<AuthState>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       user: null,
       role: null,
       isAuthenticated: false,
       accessToken: null,
+      refreshToken: null,
       login: async (email: string, password: string) => {
         const response = await api.login(email, password);
         const value = isRecord(response.user) ? response.user : response;
         const accessToken = typeof response.access_token === "string" ? response.access_token : null;
+        const refreshToken = typeof response.refresh_token === "string" ? response.refresh_token : null;
 
         if (
           !accessToken || !isRecord(value) ||
@@ -90,7 +94,7 @@ export const useAuthStore = create<AuthState>()(
           role,
         };
 
-        set({ user: authUser, role, isAuthenticated: true, accessToken });
+        set({ user: authUser, role, isAuthenticated: true, accessToken, refreshToken });
         return authUser;
       },
 
@@ -102,6 +106,8 @@ export const useAuthStore = create<AuthState>()(
         const created = response.user;
         const accessToken =
           typeof response.access_token === "string" ? response.access_token : null;
+        const refreshToken =
+          typeof response.refresh_token === "string" ? response.refresh_token : null;
 
         if (!accessToken || !created || typeof created.user_id !== "number") {
           throw new ApiError(
@@ -138,12 +144,27 @@ export const useAuthStore = create<AuthState>()(
           role,
           isAuthenticated: true,
           accessToken,
+          refreshToken,
         });
         return authUser;
       },
 
+      updateUser: (partial) => {
+        const current = get().user;
+        if (!current) return;
+        set({ user: { ...current, ...partial } });
+      },
+
       logout: () => {
-        set({ user: null, role: null, isAuthenticated: false, accessToken: null });
+        const refreshToken = get().refreshToken;
+        if (refreshToken && typeof window !== "undefined") {
+          fetch("/api/proxy/auth/logout", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ refresh_token: refreshToken }),
+          }).catch(() => undefined);
+        }
+        set({ user: null, role: null, isAuthenticated: false, accessToken: null, refreshToken: null });
       },
     }),
     {
@@ -156,6 +177,7 @@ export const useAuthStore = create<AuthState>()(
         role: state.role,
         isAuthenticated: state.isAuthenticated,
         accessToken: state.accessToken,
+        refreshToken: state.refreshToken,
       }),
       version: 1,
       migrate: (persistedState) => {

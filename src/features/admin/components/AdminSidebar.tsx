@@ -40,8 +40,7 @@ export function AdminSidebar() {
     ? [
         { label: "Mi Panel Docente", href: "/admin", icon: LayoutDashboard },
         { label: "Mis Cursos & Clases", href: "/admin/cursos", icon: BookOpen },
-        { label: "Alumnos & Asistencias", href: "/admin/usuarios", icon: Users },
-        { label: "Mi Perfil Profesional", href: "/admin/docentes", icon: UserCheck },
+        { label: "Mi Perfil Profesional", href: "/admin/mi-perfil", icon: UserCheck },
       ]
     : [
         { label: "Panel General", href: "/admin", icon: LayoutDashboard },

@@ -3,11 +3,12 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { ColumnDef } from "@tanstack/react-table";
-import { PlusCircle, RefreshCw, BookOpen, CheckCircle, Tag, Pencil } from "lucide-react";
+import { PlusCircle, RefreshCw, BookOpen, CheckCircle, Tag, Pencil, GraduationCap } from "lucide-react";
 import { api, Course } from "@/lib/api";
 import { getCourseStatusLabel } from "@/lib/labels";
 import { AdminHeader } from "@/features/admin/components/AdminHeader";
 import { DataTable } from "@/components/ui/table/DataTable";
+import { useAuthStore } from "@/features/auth/store/useAuthStore";
 
 const deliveryModeLabel: Record<string, string> = {
   in_person: "Presencial",
@@ -17,6 +18,8 @@ const deliveryModeLabel: Record<string, string> = {
 };
 
 export default function CoursesAdminPage() {
+  const { user, role } = useAuthStore();
+  const isTeacherOnly = role === "teacher" && !user?.roles?.includes("admin");
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -137,25 +140,42 @@ export default function CoursesAdminPage() {
         id: "actions",
         header: "",
         cell: ({ row }) => (
-          <Link
-            href={`/admin/cursos/${row.original.course_id}/editar`}
-            aria-label={`Editar ${row.original.title}`}
-            title="Editar curso"
-            className="inline-flex items-center justify-center rounded-lg border border-line p-2 text-ink-soft hover:bg-bg-alt hover:text-teal"
-          >
-            <Pencil className="h-4 w-4" />
-          </Link>
+          <div className="flex items-center gap-1.5">
+            <Link
+              href={`/admin/cursos/${row.original.course_id}/docente`}
+              aria-label={`Gestión docente de ${row.original.title}`}
+              title="Sesiones, asistencia y notas"
+              className="inline-flex items-center gap-1 rounded-lg border border-teal/30 bg-tealtint/60 px-2.5 py-1.5 text-[11px] font-semibold text-tealdeep hover:bg-tealtint"
+            >
+              <GraduationCap className="h-3.5 w-3.5" />
+              <span>Docencia</span>
+            </Link>
+            {!isTeacherOnly && (
+              <Link
+                href={`/admin/cursos/${row.original.course_id}/editar`}
+                aria-label={`Editar ${row.original.title}`}
+                title="Editar curso"
+                className="inline-flex items-center justify-center rounded-lg border border-line p-2 text-ink-soft hover:bg-bg-alt hover:text-teal"
+              >
+                <Pencil className="h-4 w-4" />
+              </Link>
+            )}
+          </div>
         ),
       },
     ],
-    []
+    [isTeacherOnly]
   );
 
   return (
     <div className="flex-1 flex flex-col">
       <AdminHeader
-        title="Catálogo de Cursos y Diplomados"
-        subtitle="Configuración académica, precios y modelos de certificación"
+        title={isTeacherOnly ? "Mis Cursos Asignados" : "Catálogo de Cursos y Diplomados"}
+        subtitle={
+          isTeacherOnly
+            ? "Gestiona tus cohortes, sesiones en vivo, asistencia y calificaciones"
+            : "Configuración académica, precios y modelos de certificación"
+        }
         actionButton={
           <div className="flex items-center gap-2">
             <button
@@ -165,13 +185,15 @@ export default function CoursesAdminPage() {
             >
               <RefreshCw className="w-4 h-4" />
             </button>
-            <Link
-              href="/admin/cursos/nuevo"
-              className="px-4 py-2 rounded-xl bg-teal text-white text-xs font-semibold hover:bg-tealdeep transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
-            >
-              <PlusCircle className="w-3.5 h-3.5" />
-              <span>Nuevo Curso</span>
-            </Link>
+            {!isTeacherOnly && (
+              <Link
+                href="/admin/cursos/nuevo"
+                className="px-4 py-2 rounded-xl bg-teal text-white text-xs font-semibold hover:bg-tealdeep transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <PlusCircle className="w-3.5 h-3.5" />
+                <span>Nuevo Curso</span>
+              </Link>
+            )}
           </div>
         }
       />

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -184,6 +185,15 @@ export function LoginForm({ onSwitchToRegister }: LoginFormProps) {
               <Eye className="w-4 h-4" />
             )}
           </button>
+        </div>
+
+        <div className="flex justify-end">
+          <Link
+            href="/restablecer-contrasena"
+            className="text-xs font-semibold text-teal hover:text-tealdeep underline"
+          >
+            ¿Olvidaste tu contraseña?
+          </Link>
         </div>
 
         <button

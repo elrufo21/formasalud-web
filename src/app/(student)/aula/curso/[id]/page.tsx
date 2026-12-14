@@ -26,6 +26,7 @@ import {
 } from "@/lib/api";
 import { getDeliveryModeLabel } from "@/lib/labels";
 import { StudentHeader } from "@/features/student/components/StudentHeader";
+import { StudentAssessmentsPanel } from "@/features/student/components/StudentAssessmentsPanel";
 
 function resolveResourceUrl(url?: string | null) {
   if (!url) return "#";
@@ -48,6 +49,8 @@ export default function CourseDetailPage() {
   const [claimingCert, setClaimingCert] = useState(false);
   const [certCode, setCertCode] = useState("");
   const [redeemingCert, setRedeemingCert] = useState(false);
+  const [completedLessonIds, setCompletedLessonIds] = useState<number[]>([]);
+  const [togglingLesson, setTogglingLesson] = useState(false);
   const [certFeedback, setCertFeedback] = useState<{
     type: "success" | "error";
     text: string;
@@ -64,6 +67,9 @@ export default function CourseDetailPage() {
     try {
       const data = await api.getStudentCourseMaterial(courseId);
       setMaterial(data);
+      setCompletedLessonIds(
+        Array.isArray(data.completed_lesson_ids) ? data.completed_lesson_ids : [],
+      );
       const firstMod = data.syllabus?.modules?.[0];
       const firstLesson = firstMod?.lessons?.[0];
       if (firstMod && firstLesson) {
@@ -108,6 +114,26 @@ export default function CourseDetailPage() {
       });
     } finally {
       setClaimingCert(false);
+    }
+  };
+
+  const handleToggleLessonCompleted = async (lessonId: number) => {
+    if (!material) return;
+    const isDone = completedLessonIds.includes(lessonId);
+    setTogglingLesson(true);
+    try {
+      const res = await api.toggleLessonCompletion(
+        material.course.course_id,
+        lessonId,
+        !isDone,
+      );
+      setCompletedLessonIds(
+        Array.isArray(res.completed_lesson_ids) ? res.completed_lesson_ids : [],
+      );
+    } catch {
+      // ignore transient toggle error
+    } finally {
+      setTogglingLesson(false);
     }
   };
 
@@ -217,6 +243,11 @@ export default function CourseDetailPage() {
     (acc, m) => acc + (m.lessons?.length ?? 0),
     0,
   );
+  const completedLessonsCount = completedLessonIds.length;
+  const progressPercent =
+    totalLessonsCount > 0
+      ? Math.min(100, Math.round((completedLessonsCount / totalLessonsCount) * 100))
+      : 0;
   const certPrice = Number(course.certificate_price ?? 0);
   const isCertificateFree = Boolean(course.certificate_included) || certPrice === 0;
   const isCertificateUnlocked =
@@ -288,13 +319,35 @@ export default function CourseDetailPage() {
           {/* COLUMNA IZQUIERDA: Módulos y Clases */}
           <div className="lg:col-span-4 space-y-4">
             <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-4">
-              <div>
-                <h2 className="font-serif font-bold text-base text-navy">
-                  Contenido del Programa
-                </h2>
-                <p className="text-[11px] text-slate-400">
-                  Selecciona una clase para ver su detalle
-                </p>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-serif font-bold text-base text-navy">
+                    Contenido del Programa
+                  </h2>
+                  {totalLessonsCount > 0 && (
+                    <span className="text-[11px] font-mono font-bold text-teal">
+                      {progressPercent}%
+                    </span>
+                  )}
+                </div>
+                {totalLessonsCount > 0 && (
+                  <div className="space-y-1">
+                    <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                      <div
+                        className="h-full bg-teal transition-all duration-300"
+                        style={{ width: `${progressPercent}%` }}
+                      />
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      {completedLessonsCount} de {totalLessonsCount} clase(s) completada(s)
+                    </p>
+                  </div>
+                )}
+                {totalLessonsCount === 0 && (
+                  <p className="text-[11px] text-slate-400">
+                    Selecciona una clase para ver su detalle
+                  </p>
+                )}
               </div>
 
               {modules.length === 0 ? (
@@ -322,6 +375,9 @@ export default function CourseDetailPage() {
                           const isSelected =
                             selectedLesson?.lesson.lesson_id ===
                             lesson.lesson_id;
+                          const isDone = completedLessonIds.includes(
+                            lesson.lesson_id,
+                          );
                           return (
                             <button
                               key={lesson.lesson_id}
@@ -338,7 +394,11 @@ export default function CourseDetailPage() {
                                   : "hover:bg-slate-50 text-slate-700"
                               }`}
                             >
-                              <PlayCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-teal" />
+                              {isDone ? (
+                                <CheckCircle2 className="w-3.5 h-3.5 mt-0.5 shrink-0 text-emerald-600" />
+                              ) : (
+                                <PlayCircle className="w-3.5 h-3.5 mt-0.5 shrink-0 text-teal" />
+                              )}
                               <span>
                                 {lesson.lesson_number}. {lesson.title}
                               </span>
@@ -415,14 +475,35 @@ export default function CourseDetailPage() {
             {/* Detalle de Clase Seleccionada */}
             {selectedLesson && (
               <div className="p-5 rounded-2xl bg-white border border-slate-200 shadow-xs space-y-3">
-                <div>
-                  <span className="text-[10px] font-mono font-bold uppercase text-teal">
-                    Módulo {selectedLesson.moduleNumber} · Clase{" "}
-                    {selectedLesson.lesson.lesson_number}
-                  </span>
-                  <h3 className="font-serif font-bold text-base text-navy mt-0.5">
-                    {selectedLesson.lesson.title}
-                  </h3>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <span className="text-[10px] font-mono font-bold uppercase text-teal">
+                      Módulo {selectedLesson.moduleNumber} · Clase{" "}
+                      {selectedLesson.lesson.lesson_number}
+                    </span>
+                    <h3 className="font-serif font-bold text-base text-navy mt-0.5">
+                      {selectedLesson.lesson.title}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={togglingLesson}
+                    onClick={() =>
+                      handleToggleLessonCompleted(selectedLesson.lesson.lesson_id)
+                    }
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors disabled:opacity-50 ${
+                      completedLessonIds.includes(selectedLesson.lesson.lesson_id)
+                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+                        : "bg-slate-100 text-navy border border-slate-200 hover:bg-teal/10 hover:text-tealdeep"
+                    }`}
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>
+                      {completedLessonIds.includes(selectedLesson.lesson.lesson_id)
+                        ? "Completada"
+                        : "Marcar completada"}
+                    </span>
+                  </button>
                 </div>
                 {selectedLesson.lesson.summary && (
                   <p className="text-xs text-slate-600 leading-relaxed">
@@ -454,6 +535,9 @@ export default function CourseDetailPage() {
                 )}
               </div>
             )}
+
+            {/* Evaluaciones / Exámenes */}
+            <StudentAssessmentsPanel courseId={course.course_id} />
           </div>
 
           {/* COLUMNA DERECHA: Certificación */}

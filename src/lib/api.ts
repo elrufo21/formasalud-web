@@ -53,6 +53,7 @@ async function request<T>(
   endpoint: string,
   options?: RequestInit,
   sameOrigin = false,
+  retried = false,
 ): Promise<T> {
   const isBrowser = typeof window !== "undefined";
   const token = getStoredAccessToken();
@@ -130,6 +131,12 @@ async function request<T>(
       isBrowser &&
       !endpoint.startsWith("/auth/")
     ) {
+      if (!retried) {
+        const refreshed = await tryRefreshSession();
+        if (refreshed) {
+          return request<T>(endpoint, options, sameOrigin, true);
+        }
+      }
       try {
         window.localStorage.removeItem("formasalud_auth_storage");
       } catch {
@@ -192,6 +199,61 @@ function getStoredAccessToken(): string | null {
   } catch {
     return null;
   }
+}
+
+function getStoredRefreshToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const stored = JSON.parse(
+      window.localStorage.getItem("formasalud_auth_storage") || "null",
+    );
+    const token = stored?.state?.refreshToken;
+    return typeof token === "string" ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+let activeRefreshPromise: Promise<boolean> | null = null;
+
+async function tryRefreshSession(): Promise<boolean> {
+  if (typeof window === "undefined") return false;
+  if (activeRefreshPromise) return activeRefreshPromise;
+
+  const refreshToken = getStoredRefreshToken();
+  if (!refreshToken) return false;
+
+  activeRefreshPromise = (async () => {
+    try {
+      const res = await fetch("/api/proxy/auth/refresh", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: refreshToken }),
+      });
+      if (!res.ok) return false;
+      const body = await res.json().catch(() => null);
+      const data = isApiResponse(body) ? (body.data as LoginResponse | null) : (body as LoginResponse | null);
+      if (!data?.access_token) return false;
+
+      const raw = window.localStorage.getItem("formasalud_auth_storage");
+      const parsed = raw ? JSON.parse(raw) : { state: {}, version: 1 };
+      if (parsed && typeof parsed === "object") {
+        parsed.state = {
+          ...(parsed.state || {}),
+          accessToken: data.access_token,
+          refreshToken: data.refresh_token || refreshToken,
+        };
+        window.localStorage.setItem("formasalud_auth_storage", JSON.stringify(parsed));
+      }
+      return true;
+    } catch {
+      return false;
+    } finally {
+      activeRefreshPromise = null;
+    }
+  })();
+
+  return activeRefreshPromise;
 }
 
 export interface User {
@@ -306,6 +368,7 @@ export interface SaveTeacherData {
 
 export interface LoginResponse {
   access_token: string;
+  refresh_token?: string;
   expires_in: number;
   user: Pick<User, "user_id" | "name" | "last_name" | "email"> & {
     roles?: string[];
@@ -725,6 +788,73 @@ export interface StudentCourseMaterialResponse {
   syllabus: CourseSyllabus | null;
   enrollment: StudentEnrollmentItem | null;
   certificate_paid?: boolean;
+  completed_lesson_ids?: number[];
+}
+
+export interface StudentPaymentRecord {
+  payment_id: number;
+  enrollment_id: number;
+  payment_type: "course" | "certificate" | "bundle";
+  installment_number: number;
+  amount: number;
+  currency: string;
+  payment_method: string;
+  transaction_code?: string | null;
+  status: string;
+  paid_at?: string | null;
+  notes?: string | null;
+  course_id: number;
+  course_title: string;
+  course_slug?: string;
+}
+
+export interface QuizQuestionOption {
+  id: string;
+  text: string;
+}
+
+export interface AdminQuizQuestion {
+  question_id?: number;
+  prompt: string;
+  options: QuizQuestionOption[];
+  correct_option_id: string;
+  points: number;
+  sort_order?: number;
+}
+
+export interface StudentAssessmentItem {
+  assessment_id: number;
+  code: string;
+  title: string;
+  description?: string | null;
+  assessment_type: string;
+  weight_percent: number;
+  max_score: number;
+  min_passing_score?: number | null;
+  max_attempts: number;
+  question_count: number;
+  attempts_used: number;
+  official_score?: number | null;
+  official_passed?: boolean | null;
+  official_feedback?: string | null;
+  official_graded_at?: string | null;
+  questions: Array<{
+    question_id: number;
+    prompt: string;
+    options: QuizQuestionOption[];
+    points: number;
+  }>;
+}
+
+export interface SubmitAssessmentResult {
+  assessment_id: number;
+  attempt_number: number;
+  score: number;
+  max_score: number;
+  passed: boolean;
+  correct_count: number;
+  total_questions: number;
+  feedback: string;
 }
 
 export interface PaymentVoucherItem {
@@ -804,6 +934,19 @@ export interface RedeemPaymentVoucherResponse {
 
 export const api = {
   // Usuarios
+  getMyProfile: () => request<User>("/user/me"),
+  updateMyProfile: (data: {
+    name?: string;
+    last_name?: string;
+    phone?: string;
+    document_type?: string;
+    document_number?: string;
+    password?: string;
+  }) =>
+    request<User>("/user/me", {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
   getUsers: () => request<User[]>("/user"),
   getUser: (id: number) => request<User>(`/user/${id}`),
   getUserCombo: () =>
@@ -824,6 +967,12 @@ export const api = {
     }),
 
   // Docentes: cuentas con rol teacher y perfil académico propio.
+  getMyTeacherProfile: () => request<TeacherProfile>("/teacher/me"),
+  updateMyTeacherProfile: (data: Partial<SaveTeacherData>) =>
+    request<TeacherProfile>("/teacher/me", {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    }),
   getTeachers: () => request<TeacherProfile[]>("/teacher"),
   getTeacher: (id: number) => request<TeacherProfile>(`/teacher/${id}`),
   createTeacher: (data: SaveTeacherData) =>
@@ -872,6 +1021,52 @@ export const api = {
   getStudentCourseMaterial: (courseId: number) =>
     request<StudentCourseMaterialResponse>(
       `/course/${courseId}/student-material`,
+    ),
+  toggleLessonCompletion: (
+    courseId: number,
+    lessonId: number,
+    completed: boolean,
+  ) =>
+    request<{ completed_lesson_ids: number[] }>(
+      `/course/${courseId}/lessons/${lessonId}/complete`,
+      { method: completed ? "POST" : "DELETE" },
+    ),
+  getAssessmentQuestions: (courseId: number, assessmentId: number) =>
+    request<{
+      assessment: {
+        assessment_id: number;
+        title: string;
+        max_score: number;
+        min_passing_score?: number | null;
+        max_attempts: number;
+      };
+      questions: AdminQuizQuestion[];
+    }>(`/course/${courseId}/assessments/${assessmentId}/questions`),
+  saveAssessmentQuestions: (
+    courseId: number,
+    assessmentId: number,
+    questions: AdminQuizQuestion[],
+  ) =>
+    request<AdminQuizQuestion[]>(
+      `/course/${courseId}/assessments/${assessmentId}/questions`,
+      {
+        method: "POST",
+        body: JSON.stringify({ questions }),
+      },
+    ),
+  getStudentAssessments: (courseId: number) =>
+    request<StudentAssessmentItem[]>(`/course/${courseId}/student-assessments`),
+  submitStudentAssessment: (
+    courseId: number,
+    assessmentId: number,
+    answers: Record<string, string>,
+  ) =>
+    request<SubmitAssessmentResult>(
+      `/course/${courseId}/assessments/${assessmentId}/submit`,
+      {
+        method: "POST",
+        body: JSON.stringify({ answers }),
+      },
     ),
   getPublicCourses: () => request<PublicCourse[]>("/courses"),
   getPublicCourse: (slug: string) =>
@@ -1091,6 +1286,7 @@ export const api = {
     }),
 
   // Pagos y Vouchers
+  getMyPayments: () => request<StudentPaymentRecord[]>("/payment/mine"),
   getAdminPaymentSummary: () =>
     request<AdminPaymentSummaryResponse>("/payment/admin/summary"),
   createPaymentVouchers: (data: CreatePaymentVouchersPayload) =>
@@ -1115,8 +1311,28 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ email, password }),
     }),
+  forgotPassword: (email: string) =>
+    request<{
+      sent: boolean;
+      message: string;
+      dev_reset_token?: string;
+      dev_reset_url?: string;
+    }>("/auth/forgot-password", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (token: string, newPassword: string) =>
+    request<{ ok: boolean; message: string }>("/auth/reset-password", {
+      method: "POST",
+      body: JSON.stringify({ token, new_password: newPassword }),
+    }),
   registerStudent: (data: CreateUserData) =>
-    request<{ access_token: string; expires_in: number; user: User }>(
+    request<{
+      access_token: string;
+      refresh_token?: string;
+      expires_in: number;
+      user: User;
+    }>(
       "/auth/register",
       {
         method: "POST",
